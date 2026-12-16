@@ -9,7 +9,7 @@ ext {
             //toolchain
             java           : '25',
             //main libs
-            kafka_clients  : '4.1.2',
+            kafka_clients  : '4.2.2',
             lang           : '3.1.0',
             // Matches the spring-framework.version managed by Spring Boot 4.0.7.
             spring         : '7.0.8',

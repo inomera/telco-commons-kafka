@@ -53,7 +53,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  *
  * @author Turgay Can
  */
-@EnabledIf("com.inomera.telco.commons.springkafka.e2e.E2eSupport#brokerAvailable")
+@EnabledIf("com.inomera.telco.commons.springkafka.e2e.E2eSupport#chaosClusterAvailable")
 class KafkaChaosE2eTest {
     private static final Logger LOG = LoggerFactory.getLogger(KafkaChaosE2eTest.class);
 

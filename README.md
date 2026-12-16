@@ -17,6 +17,7 @@ Compatability Matrix
 
 | Version | JDK   | Spring  | Kafka Client | Kafka Server |
 |-------|-------|---------|--------------|--------------|
+| 4.2.x | 25 | 4.0.7   | 4.2.2 >=     | 4.0.0 >=     |
 | 4.1.x | 25 | 4.0.7   | 4.1.2 >=     | 4.0.0 >=     |
 | 4.x.x | 23 | 3.4.2   | 4.0.0 >=     | 4.0.0 >=     |
 | 3.x.x | 17 | 3.1.5   | 3.0.2 >=     | 3.0.0 >=     |
@@ -38,11 +39,11 @@ Compatability Matrix
 JDK 25 Support (gradle 9.x)
 
 ```groovy
-implementation 'com.inomera.telco.commons:spring-kafka:4.1.5'
-implementation 'com.inomera.telco.commons:kafka-json:4.1.0'
-implementation 'com.inomera.telco.commons:kafka-kryo:4.1.0'
-implementation 'com.inomera.telco.commons:kafka-protobuf:4.1.0'
-implementation 'com.inomera.telco.commons:kafka-smile:4.1.0'
+implementation 'com.inomera.telco.commons:spring-kafka:4.2.0'
+implementation 'com.inomera.telco.commons:kafka-json:4.2.0'
+implementation 'com.inomera.telco.commons:kafka-kryo:4.2.0'
+implementation 'com.inomera.telco.commons:kafka-protobuf:4.2.0'
+implementation 'com.inomera.telco.commons:kafka-smile:4.2.0'
 
 ```
 

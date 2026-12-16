@@ -55,7 +55,40 @@ final class E2eSupport {
 
     // ------------------------------------------------------------------ gate
 
+    /** Resolved once per JVM: every gated class asks, and the answer cannot change mid-run in a useful way. */
+    private static volatile Boolean brokerAvailable;
+
+    /**
+     * {@code true} only when a Kafka cluster actually answers on {@link #BOOTSTRAP}.
+     *
+     * <p>An open TCP port is not enough. The external listeners sit on generic ports, and any other
+     * process bound to one of them (a local dev server, an IDE helper) used to switch every gated
+     * class on; the chaos suite then spent its {@code @AfterEach} waiting for brokers that were
+     * never there. The port probe stays as a cheap pre-check, and a cluster id from the admin API
+     * confirms it is Kafka.
+     */
     static boolean brokerAvailable() {
+        Boolean available = brokerAvailable;
+        if (available == null) {
+            available = anyListenerOpen() && clusterAnswers();
+            brokerAvailable = available;
+            if (!available) {
+                LOG.info("No Kafka cluster on {}; end-to-end tests will be skipped", BOOTSTRAP);
+            }
+        }
+        return available;
+    }
+
+    /**
+     * The chaos suite additionally stops and starts brokers through the {@code docker} CLI, so it
+     * needs both a cluster and a working CLI; a cluster run some other way cannot be put back
+     * together after a test kills a broker.
+     */
+    static boolean chaosClusterAvailable() {
+        return brokerAvailable() && dockerCliAvailable();
+    }
+
+    private static boolean anyListenerOpen() {
         for (String hostPort : BOOTSTRAP.split(",")) {
             final String[] parts = hostPort.split(":");
             try (Socket socket = new Socket()) {
@@ -66,6 +99,44 @@ final class E2eSupport {
             }
         }
         return false;
+    }
+
+    private static boolean clusterAnswers() {
+        final Properties props = new Properties();
+        props.put(AdminClientConfig.BOOTSTRAP_SERVERS_CONFIG, BOOTSTRAP);
+        props.put(AdminClientConfig.REQUEST_TIMEOUT_MS_CONFIG, "3000");
+        props.put(AdminClientConfig.DEFAULT_API_TIMEOUT_MS_CONFIG, "5000");
+        try (Admin admin = Admin.create(props)) {
+            final String clusterId = admin.describeCluster().clusterId().get(5, TimeUnit.SECONDS);
+            LOG.debug("Kafka cluster {} answers on {}", clusterId, BOOTSTRAP);
+            return clusterId != null;
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return false;
+        } catch (Exception e) {
+            LOG.debug("Something listens on {} but it is not a Kafka cluster: {}", BOOTSTRAP, e.getMessage());
+            return false;
+        }
+    }
+
+    private static boolean dockerCliAvailable() {
+        try {
+            final Process process = new ProcessBuilder("docker", "info")
+                    .redirectErrorStream(true)
+                    .redirectOutput(ProcessBuilder.Redirect.DISCARD)
+                    .start();
+            if (!process.waitFor(10, TimeUnit.SECONDS)) {
+                process.destroyForcibly();
+                return false;
+            }
+            return process.exitValue() == 0;
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return false;
+        } catch (Exception e) {
+            LOG.debug("docker CLI not usable: {}", e.getMessage());
+            return false;
+        }
     }
 
     // ----------------------------------------------------------------- admin
