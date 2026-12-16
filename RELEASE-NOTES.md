@@ -1,5 +1,44 @@
 # Release notes
 
+## 4.2.0 — spring-kafka, kafka-json, kafka-kryo, kafka-protobuf, kafka-smile
+
+Dependency release: **`kafka-clients` 4.1.2 → 4.2.2**, the latest patch of the 4.2 line. No source
+change in any module, no API change. The library's minor follows the `kafka-clients` minor, so all
+five modules move to 4.2.0 together.
+
+### Why
+
+- Applications on this line were already running `kafka-clients` 4.2.x by overriding the
+  transitive 4.1.2 through their own dependency management. The POMs now declare the version they
+  actually run against, so the override and the `4.1.2 -> 4.2.x` line in dependency reports go
+  away.
+- 4.2 carries the client-side fixes for the `group.protocol=consumer` (KIP-848)
+  `AsyncKafkaConsumer`, which this line puts forward through `serverSideRebalance()`.
+
+### Verified
+
+- All five modules compile, main and test sources, against 4.2.2.
+- The full unit suite passes against 4.2.2 (and, as a forward check, against 4.4.0).
+- The end-to-end and chaos suites need the 3-broker compose cluster; run them before tagging:
+  `cd example/spring-kafka-protobuf/src/main/resources && docker compose up -d`.
+
+### Test harness
+
+`KafkaChaosE2eTest` could block a plain `./gradlew build` for the better part of an hour. Its gate
+only checked that *something* listened on one of the cluster's ports, which a local dev server on
+port 30000 satisfies, and its `tearDown` then waited 90 s per broker port, per test, for a cluster
+that was never there. The gate now asks the admin API for a cluster id, the chaos suite also
+requires a working `docker` CLI, and the answer is resolved once per JVM. The example app's
+`LiveTrafficDriverTest` had the same port-only gate, with every `send` then blocking for
+`max.block.ms`; it uses the same check now. A full `./gradlew build` without a cluster went from
+hanging to about 25 s.
+
+### Upgrading
+
+Move every module to 4.2.0; they are built and published together for this release.
+`kafka-clients` 4.2 talks to brokers from 2.1 upwards; the compatibility matrix for this line
+still lists Kafka server 4.0.0 and later because of the KIP-848 features.
+
 ## spring-kafka 4.1.5
 
 Eight consumer-runtime defects, found while reviewing the 4.0.1 → 4.1.3 delta and while running the

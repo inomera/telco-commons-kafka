@@ -8,6 +8,8 @@ import com.inomera.telco.commons.kafkaprotobuf.KafkaProtobufSerializer;
 import messaging.OrderMessage;
 import messaging.PartitionMessage;
 import messaging.PaymentMessage;
+import org.apache.kafka.clients.admin.Admin;
+import org.apache.kafka.clients.admin.AdminClientConfig;
 import org.apache.kafka.clients.producer.KafkaProducer;
 import org.apache.kafka.clients.producer.Producer;
 import org.apache.kafka.clients.producer.ProducerConfig;
@@ -22,6 +24,7 @@ import player.command.PlayerCreateCommandProto;
 import java.net.InetSocketAddress;
 import java.net.Socket;
 import java.util.Properties;
+import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
@@ -42,7 +45,16 @@ class LiveTrafficDriverTest {
     private static final String BOOTSTRAP = "127.0.0.1:10000,127.0.0.1:20000,127.0.0.1:30000";
     private static final int COUNT = 25;
 
+    /**
+     * An open port is not enough: any local process bound to one of these generic ports used to
+     * switch the test on, and every {@code send} then blocked for {@code max.block.ms} waiting for
+     * metadata from a broker that was never there. A cluster id from the admin API confirms it.
+     */
     private static boolean brokerAvailable() {
+        return anyListenerOpen() && clusterAnswers();
+    }
+
+    private static boolean anyListenerOpen() {
         for (String hostPort : BOOTSTRAP.split(",")) {
             final String[] parts = hostPort.split(":");
             try (Socket socket = new Socket()) {
@@ -53,6 +65,21 @@ class LiveTrafficDriverTest {
             }
         }
         return false;
+    }
+
+    private static boolean clusterAnswers() {
+        final Properties props = new Properties();
+        props.put(AdminClientConfig.BOOTSTRAP_SERVERS_CONFIG, BOOTSTRAP);
+        props.put(AdminClientConfig.REQUEST_TIMEOUT_MS_CONFIG, "3000");
+        props.put(AdminClientConfig.DEFAULT_API_TIMEOUT_MS_CONFIG, "5000");
+        try (Admin admin = Admin.create(props)) {
+            return admin.describeCluster().clusterId().get(5, TimeUnit.SECONDS) != null;
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return false;
+        } catch (Exception e) {
+            return false;
+        }
     }
 
     private static Producer<String, GeneratedMessage> producer() {
